@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vokabeltrainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* Hier bis Listen ist Design */
+:root{
+  --bg:#eaf2fa;      /* Hintergrundfarbe (Eis) */
+  --ink:#12263f;     /* Textfarbe */
+  --mut:#4a617f;     /* Nebentextfarbe */
+  --card:#fbfdff;    /* Farbe von der Kartenvorderseite */
+  --line:#c9d9ec;    /* Rahmenfarbe */
+  --acc:#2a6fb8;     /* Akzentfarbe: färbt auch Hintergrund, Überschrift, Rahmen */
+  --accink:#ffffff;  /* Schrift auf Akzentfarbe */
+  --hl:#bde0fa;      /* Farbe Antwort (Kartenrückseite) */
+  --good:#2fbf71;    /* Grün für "Gewusst" */
+  --font:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+/* Dunkelmodus (automatisch, wenn das Gerät dunkel eingestellt ist): Winternacht */
+@media (prefers-color-scheme:dark){:root{--bg:#0b1626;--ink:#e8f1fb;--mut:#9bb3cf;--card:#122338;--line:#243d5c;--acc:#7cc0ff;--accink:#0b1626;--hl:#1d3a5c;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font-family:var(--font);line-height:1.5;
+  background:var(--bg);
+  /* Hintergrund nimmt automatisch einen Hauch der Akzentfarbe an */
+  background:
+    radial-gradient(900px 520px at 100% -5%,color-mix(in srgb,var(--acc) 20%,transparent),transparent 65%),
+    radial-gradient(800px 480px at -10% 105%,color-mix(in srgb,var(--acc) 14%,transparent),transparent 60%),
+    var(--bg);
+  background-attachment:fixed}
+main{max-width:640px;margin:0 auto;padding:28px 18px 48px}
+h1{font-size:clamp(2rem,7vw,2.8rem);font-weight:800;letter-spacing:-.03em;line-height:1.05;margin:0 0 6px;color:var(--acc)}
+.mut{color:var(--mut);margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.group{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}
+.chip,.dir{border:1.5px solid color-mix(in srgb,var(--acc) 28%,var(--line));background:transparent;border-radius:999px;padding:7px 15px}
+.chip.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.dir{display:inline-flex;gap:8px;align-items:center}
+.sw{display:inline-block}
+.sw.go{animation:rot .6s cubic-bezier(.2,.8,.2,1)}
+@keyframes rot{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden;margin:26px 0 8px}
+.bar i{display:block;height:100%;background:var(--acc);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.scene{perspective:1000px;margin:14px 0}
+.scene.ok{animation:okpop .34s ease-in forwards}
+.scene.ok .face{border-color:var(--good)}
+@keyframes okpop{
+  0%{filter:drop-shadow(0 0 0 rgba(47,191,113,0))}
+  40%{filter:drop-shadow(0 0 26px rgba(47,191,113,.85));transform:scale(1.02)}
+  100%{filter:drop-shadow(0 0 26px rgba(47,191,113,.6));transform:translateY(-16px) scale(.97);opacity:0}}
+.card3d{position:relative;display:block;width:100%;min-height:240px;padding:0;background:none;border:0;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.2,.8,.2,1)}
+.card3d.flipped{transform:rotateY(180deg)}
+.card3d.swap{animation:swap .6s cubic-bezier(.2,.8,.2,1)}
+@keyframes swap{from{transform:rotateY(-100deg) scale(.9);opacity:0}to{transform:none;opacity:1}}
+.face{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:28px 20px;text-align:center;border:1.5px solid color-mix(in srgb,var(--acc) 28%,var(--line));border-radius:18px;background:var(--card);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.face.back{transform:rotateY(180deg);background:var(--hl);color:var(--ink);border-color:var(--hl)}
+.face b{font-size:clamp(1.7rem,6vw,2.4rem);font-weight:800;letter-spacing:-.02em}
+.face small{color:var(--mut)}
+.done{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;margin:14px 0;padding:36px 20px;background:var(--card);border:1.5px solid color-mix(in srgb,var(--acc) 28%,var(--line));border-radius:18px}
+.done h2{margin:0;font-size:1.6rem}
+.done p{margin:0;color:var(--mut)}
+.row{display:flex;gap:10px}
+.row .btn{flex:1}
+.btn{border:1.5px solid var(--acc);background:var(--acc);color:var(--accink);border-radius:12px;padding:13px 18px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--ink);border-color:color-mix(in srgb,var(--acc) 28%,var(--line))}
+.btn.good{background:var(--good);border-color:var(--good);color:#05260f}
+#flash{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 55%,rgba(47,191,113,.32),transparent 70%)}
+#flash.go{animation:flash .55s ease-out}
+@keyframes flash{from{opacity:1}to{opacity:0}}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.rbtn{flex:none;border:1.5px solid color-mix(in srgb,var(--acc) 28%,var(--line));background:var(--card);border-radius:999px;padding:7px 14px;font-weight:600;white-space:nowrap}
+.seg{display:inline-flex;gap:3px;padding:3px;border:1.5px solid color-mix(in srgb,var(--acc) 28%,var(--line));border-radius:13px;background:var(--card)}
+.seg button{border:0;background:transparent;border-radius:10px;padding:8px 18px;font-weight:600}
+.seg button.on{background:var(--acc);color:var(--accink)}
+.vcard{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:26px 20px;margin:14px 0;background:var(--card);border:1.5px solid color-mix(in srgb,var(--acc) 28%,var(--line));border-radius:18px}
+.vcard b{font-size:clamp(1.7rem,6vw,2.4rem);font-weight:800;letter-spacing:-.02em}
+.vcard small{color:var(--mut)}
+.fields{display:grid;gap:10px;margin:0 0 12px}
+.fld{display:grid;grid-template-columns:minmax(110px,38%) 1fr;align-items:center;gap:4px 10px;padding:8px 12px 8px 14px;background:var(--card);border:1.5px solid color-mix(in srgb,var(--acc) 28%,var(--line));border-radius:12px}
+.fld span{color:var(--mut);font-size:.92rem}
+.fld input{font:inherit;color:inherit;background:transparent;border:0;border-bottom:2px solid var(--line);padding:6px 2px;min-width:0;width:100%;border-radius:0}
+.fld input:focus{outline:none;border-bottom-color:var(--acc)}
+.fld em{grid-column:2;font-style:normal;font-weight:600}
+.fld.ok{border-color:var(--good)}
+.fld.bad{border-color:#d9534f}
+.fld.bad input{color:#d9534f;text-decoration:line-through}
+.scene.ok .fld,.scene.ok .vcard{border-color:var(--good)}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.key{min-width:40px;padding:7px 0;border:1.5px solid color-mix(in srgb,var(--acc) 28%,var(--line));border-radius:10px;background:var(--card)}
+.warn{color:#d9534f;font-size:.9rem}
+@media (prefers-reduced-motion:reduce){.card3d,.card3d.swap,.sw.go,.scene.ok,#flash.go,.bar i{animation:none;transition:none}}
+</style>
+</head>
+<body>
+<div id="flash"></div>
+<main>
+<header class="top"><div><h1>Vokabeltrainer</h1><p class="mut">Lerne Vokabeln mit Karten oder übe Verben.</p></div><button class="rbtn" id="resetTop">↺ Alles zurücksetzen</button></header>
+<div class="group" id="modes"></div>
+<div class="group" id="lists"></div>
+<div class="group" id="tabs"></div>
+<div id="stage"></div>
+</main>
+<script>
+/* Hier listen einfügen */
+const LISTS=[
+list("Español: Unidad 1","Deutsch","Español",`
+Wie? = ¿Cómo?
+heißen = llamarse
+aus = de
+und = y
+Und du? = ¿Y tú?
+die Jungs = los chicos
+die Mädchen = las chicas
+der Tag = el día
+bis = hasta
+morgen = mañana
+das Land = el país
+die Hauptstadt = la capital
+Österreich = Austria
+Deutschland = Alemania
+Tschechische Republik = la República Checa
+die Slowakei = Eslovaquia
+Ungarn = Hungría
+Slowenien = Eslovenia
+Italien = Italia
+die Schweiz = Suiza
+Kroatien = Croacia
+die Türkei = Turquía
+Serbien = Serbia
+Frankreich = Francia
+Spanien = España
+England, Irland = Inglaterra, Irlanda
+Schweden, Dänemark = Suecia, Dinamarca
+Portugal = Portugal
+Griechenland = Grecia
+Polen = Polonia
+Niederlande/Holland = Holanda
+Salzburg, Wien = Salzburgo, Viena
+Ober-, Niederösterreich = Alta/Baja Austria
+Steiermark, Kärnten = Estiria, Carintia
+Lateinamerika = América Latina / Latinoamérica
+Kanada = Canadá
+USA = Estados Unidos
+Kolumbien = Colombia
+Argentinien = Argentina
+Chile = Chile
+Peru = Perú
+Japan, China = Japón, China
+Russland = Rusia
+die Geburtstagsfeier = la fiesta de cumpleaños
+Ja. – Nein. = Sí. – No.
+die Klasse = la clase
+auf, in = en
+die Stadt = la ciudad
+Ich weiß (es) nicht. = No (lo) sé.
+die Sprachschule = la escuela de idiomas
+die Schule = la escuela
+die Sprache = el idioma
+auch = también
+Woher? = ¿De dónde?
+der / die Lehrer/-in = el / la profesor/-a
+der / die Schüler/-in = el / la alumno/-a
+der / die Austauschschüler/-in = el / la alumno/-a de intercambio
+Oder? Stimmt's? Nicht wahr? = ¿Verdad?
+interessant = interesante
+Willkommen! = bienvenido/-a
+(der) Herr / (die) Frau = el / la señor/-a
+richtig = correcto/-a
+falsch = falso/-a
+der Familienname = el apellido
+Hör mal! = ¡Oye!
+dieser / diese = este / esta
+schauen = mirar
+der Großbuchstabe = la mayúscula
+der Kleinbuchstabe = la minúscula
+schreiben = escribir
+der Umlaut = la diéresis
+der Akzent = el acento
+die Geschichte = la historia
+das Hotel = el hotel
+das Auto = el coche
+die Schokolade = el chocolate
+sprechen = hablar
+alle = todos/-as
+wo = dónde
+das Geschlecht = el sexo
+die Nationalität = la nacionalidad
+das (Geburts-)datum = la fecha (de nacimiento)
+der (Geburts-)ort = el lugar (de nacimiento)
+die Provinz = la provincia
+der Wohnsitz = el domicilio
+der Wohnort = el lugar de domicilio
+ausfüllen = rellenar
+Das Formular, Dokument = la ficha, el documento
+`),
+list("Español: Unidad 2","Deutsch","Español",`
+der Wohnort = el lugar de domicilio
+verrückt = loco/-a
+essen = comer
+Wie geht es dir? = ¿Cómo estás?
+super = fenomenal
+die Arbeit = el trabajo
+ziemlich = bastante
+die Leute = la gente
+kleine Häppchen = las tapas
+gut = bueno/-a
+hier = aquí
+der Freund / die Freundin = el / la amigo/-a
+schlecht = mal
+gut = bien
+sehr schlecht = fatal
+so lala = regular
+wie immer = como siempre
+so lala = ni fu ni fa
+die Familie = la familia
+der Kurs = el curso
+der Unterricht = la clase
+der Tee = el té
+der Saft = el zumo
+der Orangensaft = el zumo de naranja
+die Orange = la naranja
+das Wasser = el agua
+das Wasser ohne Kohlensäure = el agua sin gas
+der Kaffee = el café
+das kleine Bier = la caña
+die Tintenfische = los calamares
+das Käsebrötchen = el bocadillo de queso
+der Käse = el queso
+die Tortilla = la tortilla (de patatas)
+die Olive = la aceituna
+der Schinken = el jamón
+der Serranoschinken = el jamón serrano
+Hören Sie! = ¡Oiga!
+Bitte = por favor
+Was trinkt / nehmt ihr? = ¿Qué tomáis?
+Was? = ¿Qué?
+etwas nehmen / trinken = tomar algo
+die Paprikawurst = el chorizo
+der Kellner / die Kellnerin = el / la camarero/-a
+danke = gracias
+für = para
+kleine Mengen essen = picar
+wie viel = cuánto
+zahlen / bezahlen = pagar
+ankommen = llegar
+der Hauptplatz = la Plaza Mayor
+brauchen = necesitar
+spät = tarde
+letzte/r/s = último/-a
+die Runde = la ronda
+nächster/e/s = próximo/-a
+ok = vale
+das Mal = la vez
+kassieren = cobrar
+sich treffen = quedar
+das Haus = la casa
+die Sprache = la lengua
+die Cafeteria = la cafetería
+Deutsch = el alemán
+immer = siempre
+nach = después de
+gibst du mir ... = me das...
+geben = dar
+die Nummer = el número
+das Gymnasium = el instituto
+das Glas = el vaso
+die Milch = la leche
+der Milchkaffee = el café con leche
+der Kakao (Marke) = el Cola Cao
+der Verlängerte = el café cortado
+der Espresso = el café solo
+der Kräutertee = la infusión
+der Toast = la tostada
+das Öl = el aceite
+die Butter = la mantequilla
+die Marmelade = la mermelada
+die Tomate = el tomate
+bring mir = tráeme
+die Speisekarte = la carta (comida)
+trinken = beber
+Hier haben Sie. = Aquí tienen.
+der Rotwein = el vino tinto
+der Salat = la ensalada
+das Filet = el filete
+die Suppe = la sopa
+die Krake = el pulpo
+der Nachtisch = el postre
+der Pudding = el flan
+das Eis = el helado
+als Vorspeise = de primero
+als Hauptspeise = de segundo
+das Getränk = la bebida
+das Obst = la fruta
+das Gemüse = la verdura
+das Fleisch = la carne
+die Meeresfrüchte = los mariscos
+der Fisch = el pescado
+die Banane = el plátano
+der Apfel = la manzana
+die Stange Brot = la barra de pan
+der Reis = el arroz
+das Ei = el huevo
+kosten = costar
+die Flasche = la botella
+das Paket = el paquete
+der Liter = el litro
+die Dose = la lata
+der Thunfisch = el atún
+das Kilo = el kilo
+ein halbes Kilo = medio kilo
+die Einkaufsliste = la lista de la compra
+die Garnele = la gamba
+die Krokette = la croqueta
+die Teigtasche = la empanadilla
+schmecken = gustar
+hier: bringen = poner
+der Doktor = el doctor
+und, mehr, plus = más
+der See = el lago
+die Information = la información
+die Kommunikation = la comunicación
+Französisch = el francés
+Englisch = el inglés
+die Rechnung = la cuenta
+die Bibliothek = la biblioteca
+der Computerraum = la sala de informática
+das Lehrerzimmer = la sala de profesores
+das Klassenzimmer = el aula
+das Klassenzimmer = die Klasse
+die Turnhalle = el gimnasio
+die Toilette = el baño
+`),
+list("Español: Unidad 3","Deutsch","Español",`
+die Bibliothek = la biblioteca
+der Computerraum = la sala de informática
+das Lehrerzimmer = la sala de profesores
+das Klassenzimmer, der Hörsaal = el aula
+das Klassenzimmer, der Hörsaal = la clase
+die Turnhalle = el gimnasio
+die Toilette = el baño
+der Hof = el patio
+sehr angenehm / erfreut = encantado/-a
+arbeiten = trabajar
+der Zufall = la casualidad
+der Sekretär / die Sekretärin = el / la secretario/-a
+der / die Sprachassistent/-in = el / la auxiliar de lenguas
+wohnen, leben = vivir
+in der Nähe von = cerca de
+studieren = estudiar
+der / die Journalist/-in = el / la periodista
+der Doktor = el doctor
+und, mehr, plus = más
+der See = el lago
+die Information = la información
+die Kommunikation = la comunicación
+Französisch = el francés
+Englisch = el inglés
+die Rechnung = la cuenta
+schmecken = gustar
+hier: bringen = poner
+die Zeitung = el periódico
+jetzt = ahora
+vor = delante de
+die Geographie = la geografía
+der Schulwart = el bedel
+der / die Direktor/-in = el / la director/-a
+die Reinigungskraft (m./f.) = el / la señor/-a de la limpieza
+der Arzt / die Ärztin = el / la médico/-a
+der Schüler / die Schülerin = el / la alumno/-a
+der / die Schriftsteller/-in / der / die Autor/-in = el / la escritor/-a
+das Gedicht = el poema
+der / die Verkäufer/-in = el / la vendedor/-a
+das Büro = la oficina
+das Geschäft = la tienda
+die Überraschung = la sorpresa
+das Handy = el (teléfono) móvil
+der Vater = el padre
+die Straße = la calle
+haben = tener
+der / die Architekt/-in = el / la arquitecto/-a
+das Wetter = el tiempo
+die Mappe = la carpeta
+das Fenster = la ventana
+der Rucksack = la mochila
+der Sessel = la silla
+das Buch = el libro
+das Heft = el cuaderno
+die Füllfeder = la pluma
+der Radiergummi = la goma
+die Kreide = la tiza
+die Federschachtel = el estuche
+die Tür = la puerta
+die Tafel = la pizarra
+die Wand = la pared
+der Tisch = la mesa
+der Computer = el ordenador
+die Schere = las tijeras
+das Lineal = la regla
+die Ringmappe = la libreta
+sagen = decir
+das Blatt Papier = la hoja de papel
+die Kopie = la fotocopia
+der Kugelschreiber = el bolígrafo
+der Markierstift = el rotulador
+der Farbstift = el lápiz de color
+der Spitzer = el sacapuntas
+aussprechen = pronunciar
+der Montag = el lunes
+der Dienstag = el martes
+der Mittwoch = el miércoles
+der Donnerstag = el jueves
+der Freitag = el viernes
+der Samstag = el sábado
+der Sonntag = el domingo
+das Wochenende = el fin de semana
+die Pause = el recreo
+der Speisesaal, die Kantine = el comedor
+der Technologie = la tecnología
+Turnen = la educación física
+Physik = la física
+Chemie = la química
+Zeichnen / Bildnerische Erziehung = el dibujo
+das Wahlfach = la optativa
+Mathematik = las matemáticas
+Ethik = la ética
+Biologie = la biología
+jede/jeden = cada
+lernen = aprender
+hier: die Stunde = la hora
+die Woche = la semana
+Warum? = ¿Por qué?
+hier: los sein, passieren = pasar
+die Prüfung = el examen
+Wohin? = ¿Adónde?
+Mir nicht. = A mí no.
+Mir schon. = A mí sí.
+Mir auch. = A mí también.
+Mir auch nicht. = A mí tampoco.
+auch nicht = tampoco
+nicht = no... nada
+das Glück = la suerte
+gehen (nach / in) = ir (a)
+das Jahr = el año
+der Kindergarten = la escuela infantil
+die verpflichtende Sekundarstufe = la ESO
+die Privatschule = el colegio privado
+die Matura = el bachillerato
+weil = porque
+kompetent = competente
+der / die Lehrer/-in = el / la maestro/-a
+sympathisch = simpático/-a
+die Philologie = la filología
+beenden = terminar
+die Vorschulerziehung = la educación infantil
+der Zyklus = el ciclo
+die Berufsausbildung = la formación profesional
+das Hochschuldiplom = el grado
+unterrichten = dar la clase
+dauern = durar
+wer = quién
+der Masterabschluss = el máster
+Geschichte und Kultur der Religionen = (la) HCR
+die Sprechstunde = la tutoría
+die Sozialwissenschaft = (las ciencias) sociales
+der Krankenpfleger / die Krankenschwester = el / la enfermero/-a
+Polen = Polonia
+das E-Mail = el e-mail
+das Schulfach = la asignatura
+der Zahnarzt / die Zahnärztin = el / la dentista
+die Fabrik = la fábrica
+die Hausaufgabe = la tarea
+`)
+];
+/* ============ VERBEN: hier unregelmäßige Verben eintragen ============
+   Eine Zeile pro Verb:  deutsch = infinitiv: yo, tú, él/ella/usted, nosotros, vosotros, ellos/ellas/ustedes
+   Es müssen genau 6 Formen sein, mit Komma getrennt.
+   Sind bei einer Form zwei Schreibweisen richtig, trenne sie mit / (z. B. estáis/estais). */
+const VERBEN=`
+sein = ser: soy, eres, es, somos, sois, son
+haben = tener: tengo, tienes, tiene, tenemos, tenéis, tienen
+gehen = ir: voy, vas, va, vamos, vais, van
+sagen = decir: digo, dices, dice, decimos, decís, dicen
+bringen = traer: traigo, traes, trae, traemos, traéis, traen
+hören = oír: oigo, oyes, oye, oímos, oís, oyen
+kommen = venir: vengo, vienes, viene, venimos, venís, vienen
+hinausgehen/ausgehen = salir: salgo, sales, sale, salimos, salís, salen
+setzen/legen/stellen = poner: pongo, pones, pone, ponemos, ponéis, ponen
+wissen = saber: sé, sabes, sabe, sabemos, sabéis, saben
+sich befinden = estar: estoy, estás, está, estamos, estáis, están
+machen = hacer: hago, haces, hace, hacemos, hacéis, hacen
+geben = dar: doy, das, da, damos, dais, dan
+sehen = ver: veo, ves, ve, vemos, veis, ven
+`;
+/* ====================================================================== */
+function list(name,a,b,text){
+  const items=text.trim().split("\n").map(l=>l.split("=").map(s=>s.trim())).filter(p=>p[0]&&p[1]);
+  return {name,a,b,items};
+}
+const PRON=["yo","tú","él / ella / usted","nosotros / nosotras","vosotros / vosotras","ellos / ellas / ustedes"];
+const verbErrors=[];
+const VERBS=VERBEN.trim().split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{
+  const m=l.match(/^(.+?)=(.+?):(.+)$/);
+  const f=m?m[3].split(",").map(s=>s.trim()):[];
+  if(!m||f.length!==6||f.some(x=>!x)){verbErrors.push(l);return null}
+  return {de:m[1].trim(),inf:m[2].trim(),f};
+}).filter(Boolean);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const norm=s=>String(s).trim().toLowerCase().replace(/\s+/g," ");
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const store={get(k){try{return JSON.parse(localStorage.getItem(k)||"[]")}catch(e){return[]}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ==================== SOUND-FUNKTION ==================== */
+function playSound(type) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    
+    if (type === 'good') {
+      // Fröhlicher, hoher Ton für "richtig"
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+      osc.frequency.setValueAtTime(880, ctx.currentTime + 0.1);
+      gain.gain.setValueAtTime(0.1, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.3);
+    } else {
+      // Tieferer Ton für "falsch" / "nochmal"
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(150, ctx.currentTime);
+      osc.frequency.setValueAtTime(110, ctx.currentTime + 0.15);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.3);
+    }
+  } catch (e) {
+    // Falls Audio blockiert wird
+  }
+}
+/* ======================================================== */
+
+const KV="vv:all",vkey=()=>"vt:"+LISTS[L].name;
+let mode="vocab",L=0,rev=false,q=[],known=[],swap=false,busy=false,shownPct=0;
+let vq=[],vknown=[],vvals=[],vres=null,lastIn=null;
+const front=i=>LISTS[L].items[i][rev?1:0];
+const back=i=>LISTS[L].items[i][rev?0:1];
+function flash(){const f=$("#flash");f.classList.remove("go");void f.offsetWidth;f.classList.add("go")}
+function barHtml(got,n){return `<div class="bar"><i id="fill" style="width:${shownPct}%"></i></div><p class="mut">${got} von ${n} gewusst</p>`}
+function grow(pct){const f=$("#fill");requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.width=pct+"%"}));shownPct=pct}
+function start(keep){
+  if(mode==="vocab"){
+    known=store.get(vkey());
+    const n=LISTS[L].items.length;
+    if(!keep)shownPct=n?Math.min(known.length,n)/n*100:0;
+    q=shuf(LISTS[L].items.map((_,i)=>i).filter(i=>!known.includes(i)));
+  }else{
+    vknown=store.get(KV);
+    const n=VERBS.length;
+    if(!keep)shownPct=n?Math.min(vknown.length,n)/n*100:0;
+    vq=shuf(VERBS.map((_,i)=>i).filter(i=>!vknown.includes(i)));
+    vvals=[];vres=null;
+  }
+  render();
+}
+function resetHere(){
+  if(mode==="vocab"){known=[];store.set(vkey(),[])}else{vknown=[];store.set(KV,[])}
+  start(true);
+}
+function resetAll(){
+  LISTS.forEach(l=>store.set("vt:"+l.name,[]));
+  store.set(KV,[]);
+  known=[];vknown=[];
+  start(true);
+}
+function render(){
+  $("#modes").innerHTML=`<div class="seg"><button data-md="vocab" class="${mode==="vocab"?"on":""}">Vokabeln</button><button data-md="verbs" class="${mode==="verbs"?"on":""}">Verben</button></div>`;
+  if(mode==="vocab")renderVocab();else renderVerbs();
+}
+function renderVocab(){
+  const D=LISTS[L],n=D.items.length,got=Math.min(known.length,n),pct=n?got/n*100:0;
+  $("#lists").innerHTML=LISTS.map((l,i)=>`<button class="chip ${i===L?"on":""}" data-l="${i}">${esc(l.name)}</button>`).join("");
+  $("#tabs").innerHTML=`<button class="dir" id="dir"><span class="sw ${swap?"go":""}">⇄</span>${esc(rev?D.b+" → "+D.a:D.a+" → "+D.b)}</button>`;
+  const bar=barHtml(got,n);
+  if(!q.length){
+    $("#stage").innerHTML=bar+`<div class="done"><h2>Alle Karten geschafft</h2><p>Setze den Fortschritt zurück, um das Kapitel noch einmal zu üben.</p><button class="btn" id="reset">Fortschritt zurücksetzen</button></div>`;
+  }else{
+    const i=q[0];
+    $("#stage").innerHTML=bar+`<div class="scene"><button class="card3d ${swap?"swap":""}" id="card"><span class="face"><span class="mut">${esc(rev?D.b:D.a)}</span><b>${esc(front(i))}</b><small>Tippen zum Umdrehen</small></span><span class="face back"><span class="mut">${esc(rev?D.a:D.b)}</span><b>${esc(back(i))}</b></span></button></div><div class="row"><button class="btn ghost" id="again">Nochmal</button><button class="btn good" id="got">Gewusst</button></div>`;
+  }
+  swap=false;grow(pct);
+}
+function renderVerbs(){
+  $("#lists").innerHTML="";$("#tabs").innerHTML="";
+  const n=VERBS.length,got=Math.min(vknown.length,n),pct=n?got/n*100:0;
+  const err=verbErrors.length?`<p class="warn">Diese Zeilen im Block VERBEN kann ich nicht lesen (genau 6 Formen nötig): ${verbErrors.map(esc).join(" | ")}</p>`:"";
+  if(!n){$("#stage").innerHTML=err+`<div class="done"><h2>Noch keine Verben</h2><p>Trage sie im Block VERBEN am Anfang des Skripts ein.</p></div>`;return}
+  const bar=barHtml(got,n);
+  if(!vq.length){
+    $("#stage").innerHTML=err+bar+`<div class="done"><h2>Alle Verben geschafft</h2><p>Setze den Fortschritt zurück, um sie noch einmal zu üben.</p><button class="btn" id="reset">Fortschritt zurücksetzen</button></div>`;
+    grow(pct);return;
+  }
+  const V=VERBS[vq[0]],chk=vres!==null;
+  const fields=PRON.map((p,k)=>{const bad=chk&&!vres[k];return `<label class="fld ${chk?(bad?"bad":"ok"):""}"><span>${p}</span><input data-k="${k}" value="${esc(vvals[k]||"")}" ${chk?"disabled":""} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">${bad?`<em>${esc(V.f[k])}</em>`:""}</label>`}).join("");
+  const keys=[..."áéíóúñü¿¡"].map(c=>`<button class="key" data-ch="${c}" tabindex="-1">${c}</button>`).join("");
+  $("#stage").innerHTML=err+bar+`<div class="scene" id="vscene"><div class="vcard"><span class="mut">Deutsch</span><b>${esc(V.de)}</b><small>${chk?esc(V.inf):"Schreibe alle spanischen Formen"}</small></div><div class="fields">${fields}</div></div>${chk?"":`<div class="keys">${keys}</div>`}<div class="row">${chk?`<button class="btn" id="vnext">Weiter</button>`:`<button class="btn" id="check">Prüfen</button>`}</div>`;
+  grow(pct);
+  if(!chk){const f=$(".fld input");if(f)f.focus()}
+}
+function checkVerb(){
+  vvals=[...document.querySelectorAll(".fld input")].map(i=>i.value);
+  const V=VERBS[vq[0]];
+  vres=V.f.map((f,k)=>f.split("/").map(norm).includes(norm(vvals[k])));
+  if(vres.every(Boolean)){
+    busy=true;
+    playSound('good'); // Sound für richtiges Verb
+    $("#vscene").classList.add("ok");flash();
+    setTimeout(()=>{vknown.push(vq.shift());store.set(KV,vknown);vres=null;vvals=[];busy=false;render()},calm?0:340);
+  }else{
+    playSound('bad'); // Sound für falsches Verb
+    render();
+  }
+}
+function ins(ch){
+  const i=lastIn&&document.body.contains(lastIn)&&!lastIn.disabled?lastIn:$(".fld input");
+  if(!i)return;
+  const s=i.selectionStart??i.value.length,e=i.selectionEnd??s;
+  i.value=i.value.slice(0,s)+ch+i.value.slice(e);
+  i.focus();i.setSelectionRange(s+1,s+1);
+}
+document.addEventListener("mousedown",e=>{if(e.target.closest(".key"))e.preventDefault()});
+document.addEventListener("focusin",e=>{if(e.target.matches&&e.target.matches(".fld input"))lastIn=e.target});
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Enter"||!e.target.matches||!e.target.matches(".fld input"))return;
+  e.preventDefault();
+  const all=[...document.querySelectorAll(".fld input")],i=all.indexOf(e.target);
+  if(i<all.length-1)all[i+1].focus();else checkVerb();
+});
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button");if(!t||busy)return;
+  if(t.dataset.md){mode=t.dataset.md;start()}
+  else if(t.dataset.l!==undefined){L=+t.dataset.l;start()}
+  else if(t.dataset.ch){ins(t.dataset.ch)}
+  else if(t.id==="resetTop"){if(confirm("Fortschritt aller Kapitel und der Verben zurücksetzen?"))resetAll()}
+  else if(t.id==="reset"){resetHere()}
+  else if(t.id==="dir"){rev=!rev;swap=true;render()}
+  else if(t.id==="card"){t.classList.toggle("flipped")}
+  else if(t.id==="got"){
+    busy=true;
+    playSound('good'); // Sound für "Gewusst"
+    const sc=$(".scene");if(sc)sc.classList.add("ok");
+    flash();
+    setTimeout(()=>{known.push(q.shift());store.set(vkey(),known);busy=false;render()},calm?0:340);
+  }
+  else if(t.id==="again"){
+    playSound('bad'); // Sound für "Nochmal"
+    q.push(q.shift());
+    render();
+  }
+  else if(t.id==="check"){checkVerb()}
+  else if(t.id==="vnext"){vq.push(vq.shift());vres=null;vvals=[];render()}
+});
+start();
+</script>
+</body>
+</html>
